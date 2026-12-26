@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1
+
+- Upgrade Go toolchain and builder image to Go 1.27.5 to resolve Go standard library CVEs flagged during container vulnerability scanning.
+
 ## 3.6.0
 
 - Support RFC 4648 unpadded canonical encodings (`base64rawurl`, `base64raw`, `base32raw`) and reject unknown encoding values.

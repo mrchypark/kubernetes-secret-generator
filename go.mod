@@ -1,6 +1,6 @@
 module github.com/mittwald/kubernetes-secret-generator
 
-go 1.26.9
+go 1.27.5
 
 require (
 	github.com/go-logr/logr v1.4.4
