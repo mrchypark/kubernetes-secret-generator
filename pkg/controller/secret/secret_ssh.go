@@ -111,7 +111,7 @@ func normalizeSSHKeyAlgorithm(algorithm string) string {
 }
 
 // generateNewPrivateKey parses the given length and generates a matching private key
-func generateNewPrivateKey(algorithm, length string, logger logr.Logger) (interface{}, error) {
+func generateNewPrivateKey(algorithm, length string, logger logr.Logger) (any, error) {
 	algorithm = normalizeSSHKeyAlgorithm(algorithm)
 	if algorithm == "" {
 		algorithm = normalizeSSHKeyAlgorithm(SSHKeyAlgorithm())
@@ -153,7 +153,7 @@ func generateNewPrivateKey(algorithm, length string, logger logr.Logger) (interf
 }
 
 // generateKeysHelper generates the public key from the given private key and stores the result in data
-func generateKeysHelper(key interface{}, privateKeyField string, publicKeyField string, data map[string][]byte) error {
+func generateKeysHelper(key any, privateKeyField string, publicKeyField string, data map[string][]byte) error {
 	privateKeyBytes, err := pemBytesForPrivateKey(key)
 	if err != nil {
 		return err
@@ -184,7 +184,7 @@ func ecdsaCurve(length int) (elliptic.Curve, error) {
 	}
 }
 
-func pemBytesForPrivateKey(key interface{}) ([]byte, error) {
+func pemBytesForPrivateKey(key any) ([]byte, error) {
 	privateKeyBytes := &bytes.Buffer{}
 
 	var block *pem.Block
@@ -231,7 +231,7 @@ func PEMPrivateKeyFromEd25519Seed(encodedSeed string) ([]byte, error) {
 	return pemBytesForPrivateKey(ed25519.NewKeyFromSeed(seed))
 }
 
-func rawPrivateKeyFromPEM(pemKey []byte) (interface{}, error) {
+func rawPrivateKeyFromPEM(pemKey []byte) (any, error) {
 	return ssh.ParseRawPrivateKey(pemKey)
 }
 
@@ -248,7 +248,7 @@ func PrivateKeyFromPEM(pemKey []byte) (*rsa.PrivateKey, error) {
 	return privateKey, nil
 }
 
-func SSHPublicKeyForPrivateKey(privateKey interface{}) ([]byte, error) {
+func SSHPublicKeyForPrivateKey(privateKey any) ([]byte, error) {
 	signer, err := ssh.NewSignerFromKey(privateKey)
 	if err != nil {
 		return nil, err

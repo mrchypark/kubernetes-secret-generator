@@ -65,6 +65,9 @@ regenerateInsecure: "true"
 # Length of the generated secrets
 secretLength: 40
 
+# Default encoding for generated secrets. Supported values: base64, base64raw, base64url, base64rawurl, base32, base32raw, hex, raw.
+secretEncoding: base64
+
 # Default SSH key algorithm. Supported values: rsa, ecdsa, ed25519.
 sshKeyAlgorithm: rsa
 
@@ -73,9 +76,6 @@ sshKeyAlgorithm: rsa
 # If set to "", all namespaces will be watched
 # Accessing secrets in namespaces other than the deployed one requires permissions via a cluster role (on by default)
 watchNamespace: ""
-
-# Deprecated. Metrics are served on port 8383; create Service/ServiceMonitor manifests separately.
-useMetricsService: false
 
 volumeMounts: []
 

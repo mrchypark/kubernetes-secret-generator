@@ -14,6 +14,7 @@ type BasicAuthSpec struct {
 	Length   string `json:"length,omitempty"`
 	Username string `json:"username"`
 	// +optional
+	// +kubebuilder:validation:Enum=base64;base64raw;base64url;base64rawurl;base32;base32raw;hex;raw
 	Encoding string `json:"encoding,omitempty"`
 	// +optional
 	Data map[string]string `json:"data,omitempty"`

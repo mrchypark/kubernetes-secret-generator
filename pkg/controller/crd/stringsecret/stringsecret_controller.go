@@ -110,6 +110,9 @@ func (r *ReconcileStringSecret) updateSecret(ctx context.Context, instance *v1al
 	data := instance.Spec.Data
 
 	targetSecret := existing.DeepCopy()
+	if targetSecret.Data == nil {
+		targetSecret.Data = make(map[string][]byte)
+	}
 	rotationResult, rotate, err := r.scheduleRotation(instance, targetSecret)
 	if err != nil {
 		return reconcile.Result{}, err
@@ -176,6 +179,17 @@ func (r *ReconcileStringSecret) scheduleRotation(instance *v1alpha1.StringSecret
 // setValuesForFields iterates over the given list of Fields and generates new random strings if the corresponding entry is empty or
 // regeneration is forced
 func setValuesForFields(reqLogger logr.Logger, fields []v1alpha1.Field, regenerate bool, values map[string][]byte) error {
+	seen := make(map[string]struct{}, len(fields))
+	for _, field := range fields {
+		if field.FieldName == "" {
+			return fmt.Errorf("fieldName must not be empty")
+		}
+		if _, dup := seen[field.FieldName]; dup {
+			return fmt.Errorf("duplicate fieldName %q found", field.FieldName)
+		}
+		seen[field.FieldName] = struct{}{}
+	}
+
 	// generate only empty fields if regenerate wasn't set to true
 	for _, field := range fields {
 		if string(values[field.FieldName]) == "" || regenerate {

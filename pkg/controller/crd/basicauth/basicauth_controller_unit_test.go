@@ -11,6 +11,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -167,6 +168,66 @@ func TestDueRotationPreservesLiteralAndUnmanagedData(t *testing.T) {
 	}
 }
 
+func TestBasicAuthEncodingAndLengthValidation(t *testing.T) {
+	t.Run("base64rawurl 32B produces 43-char password", func(t *testing.T) {
+		cr := &v1alpha1.BasicAuth{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1alpha1.SchemeGroupVersion.String(), Kind: Kind},
+			ObjectMeta: metav1.ObjectMeta{Name: "rawurl-auth", Namespace: "default", UID: "owner-uid"},
+			Spec: v1alpha1.BasicAuthSpec{
+				Username: "admin",
+				Encoding: secret.EncodingBase64RawURL,
+				Length:   "32B",
+			},
+		}
+		c, scheme := basicAuthClient(t, cr)
+		r := &ReconcileBasicAuth{client: c, scheme: scheme, now: time.Now}
+		if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cr)}); err != nil {
+			t.Fatal(err)
+		}
+		got := &corev1.Secret{}
+		if err := c.Get(context.Background(), client.ObjectKeyFromObject(cr), got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Data[secret.FieldBasicAuthPassword]) != 43 {
+			t.Fatalf("password length = %d, want 43", len(got.Data[secret.FieldBasicAuthPassword]))
+		}
+	})
+
+	t.Run("rejects password longer than 72 bytes", func(t *testing.T) {
+		cr := &v1alpha1.BasicAuth{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1alpha1.SchemeGroupVersion.String(), Kind: Kind},
+			ObjectMeta: metav1.ObjectMeta{Name: "too-long", Namespace: "default", UID: "owner-uid"},
+			Spec: v1alpha1.BasicAuthSpec{
+				Username: "admin",
+				Encoding: secret.EncodingHex,
+				Length:   "40B",
+			},
+		}
+		c, scheme := basicAuthClient(t, cr)
+		r := &ReconcileBasicAuth{client: c, scheme: scheme, now: time.Now}
+		if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cr)}); err == nil {
+			t.Fatal("Reconcile() error = nil, want error for >72 byte password")
+		}
+	})
+
+	t.Run("rejects unsupported encoding", func(t *testing.T) {
+		cr := &v1alpha1.BasicAuth{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1alpha1.SchemeGroupVersion.String(), Kind: Kind},
+			ObjectMeta: metav1.ObjectMeta{Name: "bad-enc", Namespace: "default", UID: "owner-uid"},
+			Spec: v1alpha1.BasicAuthSpec{
+				Username: "admin",
+				Encoding: "invalid-encoding",
+				Length:   "16",
+			},
+		}
+		c, scheme := basicAuthClient(t, cr)
+		r := &ReconcileBasicAuth{client: c, scheme: scheme, now: time.Now}
+		if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cr)}); err == nil {
+			t.Fatal("Reconcile() error = nil, want error for unsupported encoding")
+		}
+	})
+}
+
 func basicAuthClient(t *testing.T, objects ...client.Object) (client.Client, *runtime.Scheme) {
 	t.Helper()
 	scheme := runtime.NewScheme()
@@ -174,6 +235,9 @@ func basicAuthClient(t *testing.T, objects ...client.Object) (client.Client, *ru
 		t.Fatal(err)
 	}
 	if err := v1alpha1.SchemeBuilder.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := v1alpha1.SchemeBuilder.AddToScheme(clientgoscheme.Scheme); err != nil {
 		t.Fatal(err)
 	}
 	return fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(&v1alpha1.BasicAuth{}).WithObjects(objects...).Build(), scheme

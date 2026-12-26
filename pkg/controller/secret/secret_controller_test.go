@@ -34,42 +34,50 @@ func getSecretName() string {
 }
 
 func TestMain(m *testing.M) {
-	cfgPath := os.Getenv("KUBECONFIG")
-	cfg, err := clientcmd.BuildConfigFromFlags("", cfgPath)
-
-	if err != nil {
-		panic(err)
-	}
-
-	mgrOpts := manager.Options{
-		NewClient: func(config *rest.Config, options client.Options) (client.Client, error) {
-			config.RateLimiter = flowcontrol.NewFakeAlwaysRateLimiter()
-			options.Cache = nil
-			return client.New(config, options)
-		},
-	}
+	setupViper()
 
 	// add custom resources to scheme
-	err = apis.AddToScheme(scheme.Scheme)
-	if err != nil {
+	if err := apis.AddToScheme(scheme.Scheme); err != nil {
 		panic(err)
 	}
 
-	mgr, err = manager.New(cfg, mgrOpts)
-	if err != nil {
-		panic(err)
-	}
+	cfgPath := os.Getenv("KUBECONFIG")
+	if cfgPath != "" {
+		cfg, err := clientcmd.BuildConfigFromFlags("", cfgPath)
+		if err != nil {
+			panic(err)
+		}
 
-	if err = apis.AddToScheme(mgr.GetScheme()); err != nil {
-		panic(err)
-	}
+		mgrOpts := manager.Options{
+			NewClient: func(config *rest.Config, options client.Options) (client.Client, error) {
+				config.RateLimiter = flowcontrol.NewFakeAlwaysRateLimiter()
+				options.Cache = nil
+				return client.New(config, options)
+			},
+		}
 
-	setupViper()
-	reset()
+		mgr, err = manager.New(cfg, mgrOpts)
+		if err != nil {
+			panic(err)
+		}
+
+		if err = apis.AddToScheme(mgr.GetScheme()); err != nil {
+			panic(err)
+		}
+
+		reset()
+	}
 
 	code := m.Run()
 
 	os.Exit(code)
+}
+
+func requireCluster(t *testing.T) {
+	t.Helper()
+	if mgr == nil {
+		t.Skip("KUBECONFIG is not set; skipping cluster integration test")
+	}
 }
 
 func setupViper() {
@@ -167,6 +175,7 @@ func doReconcile(t *testing.T, targetSecret *corev1.Secret, isErr bool) {
 }
 
 func TestDoesNotTouchOtherSecrets(t *testing.T) {
+	requireCluster(t)
 	secret := &corev1.Secret{
 		Type: corev1.SecretTypeOpaque,
 		ObjectMeta: metav1.ObjectMeta{
@@ -194,13 +203,4 @@ func TestDoesNotTouchOtherSecrets(t *testing.T) {
 	if !reflect.DeepEqual(secret, out) {
 		t.Errorf("secret without operator annotations has been reconciled")
 	}
-}
-
-func stringInSlice(a string, list []string) bool {
-	for _, b := range list {
-		if b == a {
-			return true
-		}
-	}
-	return false
 }

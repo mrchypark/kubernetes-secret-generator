@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
@@ -47,12 +46,15 @@ type Generator interface {
 }
 
 // ParseByteLength parses the given length string into an integer length and determines whether the byte-length-suffix was set.
-// In case paring fails, or the string is empty, the fallback will be returned, along with false.
+// In case parsing fails, or the string is empty, the fallback will be returned, along with false.
 func ParseByteLength(fallback int, length string) (int, bool, error) {
 	isByteLength := false
 
-	lengthString := strings.ToLower(length)
+	lengthString := strings.ToLower(strings.TrimSpace(length))
 	if len(lengthString) == 0 {
+		if fallback <= 0 {
+			return fallback, false, fmt.Errorf("secret length must be greater than 0, got %d", fallback)
+		}
 		return fallback, isByteLength, nil
 	}
 
@@ -61,7 +63,10 @@ func ParseByteLength(fallback int, length string) (int, bool, error) {
 	}
 	intVal, err := strconv.Atoi(strings.TrimSuffix(lengthString, ByteSuffix))
 	if err != nil {
-		return fallback, isByteLength, errors.WithStack(err)
+		return fallback, false, fmt.Errorf("parse secret length %q: %w", length, err)
+	}
+	if intVal <= 0 {
+		return fallback, false, fmt.Errorf("secret length must be greater than 0, got %d", intVal)
 	}
 	secretLength := intVal
 

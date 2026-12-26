@@ -23,8 +23,10 @@ type StringSecretSpec struct {
 
 type Field struct {
 	FieldName string `json:"fieldName,omitempty"`
-	Encoding  string `json:"encoding,omitempty"`
-	Length    string `json:"length,omitempty"`
+	// +optional
+	// +kubebuilder:validation:Enum=base64;base64raw;base64url;base64rawurl;base32;base32raw;hex;raw
+	Encoding string `json:"encoding,omitempty"`
+	Length   string `json:"length,omitempty"`
 }
 
 // StringSecretStatus defines the observed state of StringSecret

@@ -13,8 +13,18 @@ spec:
         name: kubernetes-secret-generator
     spec:
       serviceAccountName: kubernetes-secret-generator
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: kubernetes-secret-generator
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
           # Replace this with the built image name
           image: ghcr.io/mrchypark/kubernetes-secret-generator:latest
           imagePullPolicy: Always
@@ -50,7 +60,7 @@ spec:
               value: "true"
             - name: SECRET_LENGTH
               value: "40"
+            - name: SECRET_ENCODING
+              value: "base64"
             - name: SSH_KEY_ALGORITHM
               value: "rsa"
-            - name: USE_METRICS_SERVICE
-              value: "false"

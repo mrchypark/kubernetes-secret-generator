@@ -16,6 +16,8 @@ const FieldBasicAuthIngress = "auth"
 const FieldBasicAuthUsername = "username"
 const FieldBasicAuthPassword = "password"
 
+const maxBcryptPasswordBytes = 72
+
 type BasicAuthGenerator struct {
 	log logr.Logger
 }
@@ -69,10 +71,21 @@ func GenerateBasicAuthData(logger logr.Logger, cons *BasicAuthConstraints, data 
 		return err
 	}
 
+	encoding := cons.Encoding
+	if encoding == "" {
+		encoding = DefaultEncoding()
+	}
+
 	var password []byte
-	password, err = GenerateRandomString(parsedLen, cons.Encoding, isByteLength)
+	password, err = GenerateRandomString(parsedLen, encoding, isByteLength)
 	if err != nil {
 		logger.Error(err, "could not generate random string")
+
+		return err
+	}
+	if len(password) > maxBcryptPasswordBytes {
+		err = fmt.Errorf("generated basic-auth password length %d exceeds bcrypt maximum of %d bytes", len(password), maxBcryptPasswordBytes)
+		logger.Error(err, "could not hash random string")
 
 		return err
 	}
