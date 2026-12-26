@@ -23,16 +23,18 @@ You might want to take a look a the [values.yaml](deploy/helm-chart/kubernetes-s
 
 - `secretLength` defines the length of the generated secret values.
 
+- `secretEncoding` defines the default encoding for generated secret values (`base64`, `base64raw`, `base64url`, `base64rawurl`, `base32`, `base32raw`, `hex`, `raw`).
+
 - `sshKeyAlgorithm` defines the default SSH key algorithm.
 
 - `watchNamespace` defines, which namespaces should be watched for secret objects.
-
-- `useMetricsService` is deprecated. The operator always exposes controller metrics on port `8383`; create a Kubernetes `Service`/`ServiceMonitor` from your deployment manifests if Prometheus should scrape it.
 
   To watch a single namespace, set it to the desired namespace name.
 Multiple namespaces are supported and can be set as a comma-separated list: `ns1,ns2`.
 
   If `watchNamespace` is set to the empty string value `""`, all namespaces will be watched.
+
+  Metrics are always exposed on port `8383`; create a Kubernetes `Service`/`ServiceMonitor` from your deployment manifests if Prometheus should scrape it.
 
 - `rbac.create` controls if rbac resources are deployed.
 
@@ -101,12 +103,13 @@ For annotation based generation, the type of secret to be generated can be speci
 This annotation can be added to any Kubernetes secret object in the operators `watchNamespace`.
 
 The encoding of the secret can be specified by the `secret-generator.v1.mittwald.de/encoding` annotation.
-Available encodings are `base64`, `base64url`, `base32`, `hex` and `raw`, with `raw` returning the unencoded byte sequence
-that was generated. `base64` will be used, if the annotation was not used.
+Available encodings are `base64`, `base64raw`, `base64url`, `base64rawurl`, `base32`, `base32raw`, `hex` and `raw`, with `raw` returning the unencoded byte sequence
+that was generated. `base64` will be used if the annotation is not set; unknown encoding values are rejected.
 
-The length of the generated secret can be specified by the `secret-generator.v1.mittwald.de/length` annotation.
-By default, this length refers to the length of the generated string, and not the length of the byte sequence encoded by it. 
+The length of the generated secret can be specified by the `secret-generator.v1.mittwald.de/length` annotation (must be greater than `0`).
+By default, this length refers to the length of the generated string, and not the length of the byte sequence encoded by it.
 The suffix `B` or `b` can be used to indicate that the provided value should refer to the encoded byte sequence instead.
+When generating exact N-byte encoded cryptographic keys for strict RFC 4648 decoders (for example, a 32-byte key as a 43-character unpadded base64url string), use the `<N>B` suffix together with an unpadded encoding such as `base64rawurl` (e.g., `encoding: base64rawurl` and `length: "32B"`). Character-length truncation (omitting `B`) slices the encoded string directly and does not guarantee canonical RFC 4648 trailing bits or valid Base64/Base32 block lengths.
 
 ### Secure Random Strings
 
@@ -190,6 +193,7 @@ To generate Ingress Basic Auth credentials, the `secret-generator.v1.mittwald.de
 The operator will then add three keys to the secret object.
 The ingress will interpret the `auth` key as a htpasswd entry. This entry contains the username, and the hashed generated password for the user.
 The operator also stores the username and cleartext password in the `username` and `password` keys.
+Note that because `auth` is hashed with `bcrypt`, the generated password must not exceed 72 bytes.
 
 If a username other than `admin` is desired, it can be specified using the `secret-generator.v1.mittwald.de/basic-auth-username` annotation.
 
@@ -296,7 +300,7 @@ spec:
 
 ## Operational tasks
 
--   Regenerate all automatically generated secrets:
+-   Regenerate all automatically generated secrets (`true` and `yes` are both accepted):
     ```
     $ kubectl annotate secrets --all secret-generator.v1.mittwald.de/regenerate=true
     ```

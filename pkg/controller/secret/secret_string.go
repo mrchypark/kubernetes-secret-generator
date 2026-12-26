@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,9 +59,55 @@ func (pg StringGenerator) generateRandomSecret(conf secretConfig) error {
 	return nil
 }
 
+const (
+	EncodingBase64       = "base64"
+	EncodingBase64Raw    = "base64raw"
+	EncodingBase64URL    = "base64url"
+	EncodingBase64RawURL = "base64rawurl"
+	EncodingBase32       = "base32"
+	EncodingBase32Raw    = "base32raw"
+	EncodingHex          = "hex"
+	EncodingRaw          = "raw"
+)
+
+// NormalizeEncoding trims and lowercases an encoding name, defaulting empty
+// values to base64.
+func NormalizeEncoding(encoding string) string {
+	normalized := strings.ToLower(strings.TrimSpace(encoding))
+	if normalized == "" {
+		return EncodingBase64
+	}
+	return normalized
+}
+
+// ValidateEncoding verifies that encoding is empty (defaults to base64) or one
+// of the supported secret encodings.
+func ValidateEncoding(encoding string) error {
+	switch NormalizeEncoding(encoding) {
+	case EncodingBase64,
+		EncodingBase64Raw,
+		EncodingBase64URL,
+		EncodingBase64RawURL,
+		EncodingBase32,
+		EncodingBase32Raw,
+		EncodingHex,
+		EncodingRaw:
+		return nil
+	default:
+		return fmt.Errorf("unsupported secret encoding %q", encoding)
+	}
+}
+
 // GenerateRandomString generates a random string of given length and with given encoding.
-// If lenBytes is true, resultring string will not be trimmed
+// If lenBytes is true, the resulting string will not be trimmed.
 func GenerateRandomString(length int, encoding string, lenBytes bool) ([]byte, error) {
+	if length <= 0 {
+		return []byte{}, fmt.Errorf("secret length must be greater than 0, got %d", length)
+	}
+	if err := ValidateEncoding(encoding); err != nil {
+		return []byte{}, err
+	}
+
 	b := make([]byte, length)
 	_, err := rand.Read(b)
 	if err != nil {
@@ -68,14 +115,20 @@ func GenerateRandomString(length int, encoding string, lenBytes bool) ([]byte, e
 	}
 
 	var encodedString string
-	switch encoding {
-	case "base64url":
+	switch NormalizeEncoding(encoding) {
+	case EncodingBase64URL:
 		encodedString = base64.URLEncoding.EncodeToString(b)
-	case "raw":
+	case EncodingBase64RawURL:
+		encodedString = base64.RawURLEncoding.EncodeToString(b)
+	case EncodingBase64Raw:
+		encodedString = base64.RawStdEncoding.EncodeToString(b)
+	case EncodingRaw:
 		return b, nil
-	case "base32":
+	case EncodingBase32:
 		encodedString = base32.StdEncoding.EncodeToString(b)
-	case "hex":
+	case EncodingBase32Raw:
+		encodedString = base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)
+	case EncodingHex:
 		encodedString = hex.EncodeToString(b)
 	default:
 		encodedString = base64.StdEncoding.EncodeToString(b)
@@ -100,15 +153,6 @@ func ensureUniqueness(a []string) error {
 	return nil
 }
 
-func contains(s []string, e string) bool {
-	for _, a := range s {
-		if a == e {
-			return true
-		}
-	}
-	return false
-}
-
 func (pg StringGenerator) regenerateKeysWhereRequired(instance *corev1.Secret, genKeys []string) (reconcile.Result, error) {
 	var regenKeys []string
 
@@ -119,7 +163,7 @@ func (pg StringGenerator) regenerateKeysWhereRequired(instance *corev1.Secret, g
 		pg.log.Info("removing regenerate annotation from instance")
 		delete(instance.Annotations, AnnotationSecretRegenerate)
 
-		if regenerate == "yes" {
+		if regenerate == "yes" || regenerate == "true" {
 			regenKeys = genKeys
 		} else {
 			regenKeys = strings.Split(regenerate, ",") // regenerate requested keys
@@ -138,7 +182,7 @@ func (pg StringGenerator) regenerateKeysWhereRequired(instance *corev1.Secret, g
 
 	generatedCount := 0
 	for _, key := range genKeys {
-		if len(instance.Data[key]) != 0 && !contains(regenKeys, key) {
+		if len(instance.Data[key]) != 0 && !slices.Contains(regenKeys, key) {
 			// dont generate key if it already has a value
 			// and is not queued for regeneration
 			continue

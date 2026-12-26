@@ -3,30 +3,27 @@ package secret_test
 import (
 	"bytes"
 	"context"
-	"dario.cat/mergo"
-	"github.com/go-logr/logr"
+	"maps"
+	"strconv"
+	"testing"
+	"time"
 
+	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"strconv"
-	"testing"
-	"time"
 
 	"github.com/mittwald/kubernetes-secret-generator/pkg/controller/secret"
 )
 
 func newSSHKeypairTestSecret(t *testing.T, extraAnnotations map[string]string, initialized bool) *corev1.Secret {
+	requireCluster(t)
 	annotations := map[string]string{
 		secret.AnnotationSecretType: string(secret.TypeSSHKeypair),
 	}
 
-	if extraAnnotations != nil {
-		if err := mergo.Merge(&annotations, extraAnnotations, mergo.WithOverride); err != nil {
-			panic(err)
-		}
-	}
+	maps.Copy(annotations, extraAnnotations)
 
 	s := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{

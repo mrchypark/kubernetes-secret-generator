@@ -78,10 +78,10 @@ spec:
               value: {{ .Values.regenerateInsecure | quote }}
             - name: SECRET_LENGTH
               value: {{ .Values.secretLength | quote }}
+            - name: SECRET_ENCODING
+              value: {{ .Values.secretEncoding | quote }}
             - name: SSH_KEY_ALGORITHM
               value: {{ .Values.sshKeyAlgorithm | quote }}
-            - name: USE_METRICS_SERVICE
-              value: {{ .Values.useMetricsService | quote }}
           resources:
       {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts: {{ .Values.volumeMounts | toYaml | nindent 12 }}

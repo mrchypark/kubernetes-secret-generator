@@ -116,6 +116,7 @@ func doReconcileSSHKeyPairController(t *testing.T, sshKeyPair *v1alpha1.SSHKeyPa
 }
 
 func TestControllerGenerateSSHSecret(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.SSHKeyPairSpec{
 		Length: "2048",
 		Type:   string(corev1.SecretTypeOpaque),
@@ -137,6 +138,7 @@ func TestControllerGenerateSSHSecret(t *testing.T) {
 }
 
 func TestControllerRegenerateSSHSecret(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.SSHKeyPairSpec{
 		Length:          "2048",
 		Type:            string(corev1.SecretTypeOpaque),
@@ -179,6 +181,7 @@ func TestControllerRegenerateSSHSecret(t *testing.T) {
 }
 
 func TestControllerDoNotRegenerateSecret(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.SSHKeyPairSpec{
 		Length:          "2048",
 		Type:            string(corev1.SecretTypeOpaque),
@@ -221,6 +224,7 @@ func TestControllerDoNotRegenerateSecret(t *testing.T) {
 }
 
 func TestControllerDoNotRegenerateSSHSecretFixMissingPublicKey(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.SSHKeyPairSpec{
 		Length:          "2048",
 		Type:            string(corev1.SecretTypeOpaque),
@@ -267,6 +271,7 @@ func TestControllerDoNotRegenerateSSHSecretFixMissingPublicKey(t *testing.T) {
 }
 
 func TestControllerRegeneratePublicKey(t *testing.T) {
+	requireCluster(t)
 	data := make(map[string][]byte)
 	var log logr.Logger
 	err := secret.GenerateSSHKeypairData(log, "2048", TestSecretFieldPrivateKey, TestSecretFieldPublicKey, true, data)
@@ -299,6 +304,7 @@ func TestControllerRegeneratePublicKey(t *testing.T) {
 }
 
 func TestControllerRegeneratePublicKeyFromUpdatedSpecPrivateKey(t *testing.T) {
+	requireCluster(t)
 	data := make(map[string][]byte)
 	var log logr.Logger
 	err := secret.GenerateSSHKeypairData(log, "2048", secret.DefaultSecretFieldPrivateKey, secret.DefaultSecretFieldPublicKey, true, data)
@@ -343,6 +349,7 @@ func TestControllerRegeneratePublicKeyFromUpdatedSpecPrivateKey(t *testing.T) {
 }
 
 func TestControllerDoNotTouchOtherSSHSecrets(t *testing.T) {
+	requireCluster(t)
 	secret := &corev1.Secret{
 		Type: corev1.SecretTypeOpaque,
 		ObjectMeta: metav1.ObjectMeta{

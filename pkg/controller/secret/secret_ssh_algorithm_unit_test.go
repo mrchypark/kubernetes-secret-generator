@@ -62,13 +62,13 @@ func TestGenerateSSHKeypairDataWithAlgorithmTreatsByteLengthAsBits(t *testing.T)
 		name      string
 		algorithm string
 		length    string
-		check     func(t *testing.T, key interface{})
+		check     func(t *testing.T, key any)
 	}{
 		{
 			name:      "rsa",
 			algorithm: "rsa",
 			length:    "128b",
-			check: func(t *testing.T, key interface{}) {
+			check: func(t *testing.T, key any) {
 				privateKey, ok := key.(*rsa.PrivateKey)
 				if !ok {
 					t.Fatalf("key type = %T, want *rsa.PrivateKey", key)
@@ -82,7 +82,7 @@ func TestGenerateSSHKeypairDataWithAlgorithmTreatsByteLengthAsBits(t *testing.T)
 			name:      "ecdsa",
 			algorithm: "ecdsa",
 			length:    "32b",
-			check: func(t *testing.T, key interface{}) {
+			check: func(t *testing.T, key any) {
 				privateKey, ok := key.(*ecdsa.PrivateKey)
 				if !ok {
 					t.Fatalf("key type = %T, want *ecdsa.PrivateKey", key)
@@ -96,7 +96,7 @@ func TestGenerateSSHKeypairDataWithAlgorithmTreatsByteLengthAsBits(t *testing.T)
 			name:      "ecdsa p521 byte length",
 			algorithm: "ecdsa",
 			length:    "66b",
-			check: func(t *testing.T, key interface{}) {
+			check: func(t *testing.T, key any) {
 				privateKey, ok := key.(*ecdsa.PrivateKey)
 				if !ok {
 					t.Fatalf("key type = %T, want *ecdsa.PrivateKey", key)

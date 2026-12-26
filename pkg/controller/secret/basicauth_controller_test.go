@@ -88,6 +88,7 @@ func verifyBasicAuthSecretFromCR(t *testing.T, in *v1alpha1.BasicAuth, out *core
 }
 
 func TestControllerGenerateBasicAuthWithoutUsername(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.BasicAuthSpec{
 		Encoding: "base64",
 		Length:   "40",
@@ -117,6 +118,7 @@ func TestControllerGenerateBasicAuthWithoutUsername(t *testing.T) {
 }
 
 func TestControllerGenerateBasicAuthWithUsername(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.BasicAuthSpec{
 		Encoding: "base64",
 		Length:   "40",
@@ -161,6 +163,7 @@ func doReconcileBasicAuthController(t *testing.T, basicAuth *v1alpha1.BasicAuth,
 }
 
 func TestControllerGenerateBasicAuthNoRegenerate(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.BasicAuthSpec{
 		Encoding:        "base64",
 		Length:          "40",
@@ -206,6 +209,7 @@ func TestControllerGenerateBasicAuthNoRegenerate(t *testing.T) {
 }
 
 func TestControllerGenerateBasicAuthRegenerate(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.BasicAuthSpec{
 		Encoding:        "base64",
 		Length:          "40",
@@ -251,6 +255,7 @@ func TestControllerGenerateBasicAuthRegenerate(t *testing.T) {
 }
 
 func TestControllerDoNotTouchOtherSecrets(t *testing.T) {
+	requireCluster(t)
 	testSecret := &corev1.Secret{
 		Type: corev1.SecretTypeOpaque,
 		ObjectMeta: metav1.ObjectMeta{

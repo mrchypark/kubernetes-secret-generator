@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.6.0
+
+- Support RFC 4648 unpadded canonical encodings (`base64rawurl`, `base64raw`, `base32raw`) and reject unknown encoding values.
+- Validate secret length (`> 0`), BasicAuth bcrypt 72-byte password limit, `StringSecret` empty/duplicate `fieldName`, and startup flags (`--secret-length`, `--ssh-key-length`, `--secret-encoding`).
+- Add OpenAPI `enum` validation for `encoding` on `StringSecret` and `BasicAuth` CRDs.
+- Support both `regenerate=true` and `regenerate=yes` for annotation-based string secret regeneration.
+- Expose `secretEncoding` / `SECRET_ENCODING` in the Helm chart and deployment manifests, and harden `deploy/operator.yaml` and default RBAC manifests.
+- Upgrade Go dependencies (`controller-runtime` v0.25.3, Kubernetes `v0.37.0`, `golang.org/x/crypto` v0.62.0) and remove deprecated `use-metrics-service` / `useMetricsService`, `github.com/pkg/errors`, `dario.cat/mergo`, `tools.go`, and unused legacy scripts.
+
 ## 3.5.0
 
 - Add default-off `spec.rotationInterval` to `StringSecret`, `BasicAuth`, and `SSHKeyPair`.

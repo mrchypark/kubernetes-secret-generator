@@ -3,6 +3,8 @@ package stringsecret
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"strings"
 	"testing"
 	"time"
 
@@ -192,6 +194,61 @@ func TestDeletedOwnedSecretIsRecreated(t *testing.T) {
 	if len(got.Data["generated"]) == 0 || got.Annotations[crd.RotationAnchorAnnotation] != now.Format(time.RFC3339Nano) {
 		t.Fatal("recreated Secret is missing generated data or rotation anchor")
 	}
+}
+
+func TestStringSecretEncodingAndFieldValidation(t *testing.T) {
+	t.Run("base64rawurl 32B produces canonical 43-char key", func(t *testing.T) {
+		cr := stringSecretCR("", false, []v1alpha1.Field{
+			{FieldName: "key", Encoding: "base64rawurl", Length: "32B"},
+		})
+		c, scheme := stringSecretClient(t, cr)
+		r := &ReconcileStringSecret{client: c, scheme: scheme, now: time.Now}
+		if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cr)}); err != nil {
+			t.Fatal(err)
+		}
+		got := &corev1.Secret{}
+		if err := c.Get(context.Background(), client.ObjectKeyFromObject(cr), got); err != nil {
+			t.Fatal(err)
+		}
+		encoded := string(got.Data["key"])
+		if len(encoded) != 43 || strings.Contains(encoded, "=") {
+			t.Fatalf("unexpected encoded value length=%d", len(encoded))
+		}
+		decoded, err := base64.RawURLEncoding.Strict().DecodeString(encoded)
+		if err != nil || len(decoded) != 32 || base64.RawURLEncoding.EncodeToString(decoded) != encoded {
+			t.Fatalf("value is not canonical 32-byte RawURLEncoding: err=%v len=%d", err, len(decoded))
+		}
+	})
+
+	t.Run("rejects empty fieldName", func(t *testing.T) {
+		cr := stringSecretCR("", false, []v1alpha1.Field{{FieldName: "", Encoding: "base64", Length: "16"}})
+		c, scheme := stringSecretClient(t, cr)
+		r := &ReconcileStringSecret{client: c, scheme: scheme, now: time.Now}
+		if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cr)}); err == nil {
+			t.Fatal("Reconcile() error = nil, want error for empty fieldName")
+		}
+	})
+
+	t.Run("rejects duplicate fieldName", func(t *testing.T) {
+		cr := stringSecretCR("", false, []v1alpha1.Field{
+			{FieldName: "dup", Encoding: "base64", Length: "16"},
+			{FieldName: "dup", Encoding: "hex", Length: "16"},
+		})
+		c, scheme := stringSecretClient(t, cr)
+		r := &ReconcileStringSecret{client: c, scheme: scheme, now: time.Now}
+		if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cr)}); err == nil {
+			t.Fatal("Reconcile() error = nil, want error for duplicate fieldName")
+		}
+	})
+
+	t.Run("rejects unsupported encoding", func(t *testing.T) {
+		cr := stringSecretCR("", false, []v1alpha1.Field{{FieldName: "k", Encoding: "invalid", Length: "16"}})
+		c, scheme := stringSecretClient(t, cr)
+		r := &ReconcileStringSecret{client: c, scheme: scheme, now: time.Now}
+		if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cr)}); err == nil {
+			t.Fatal("Reconcile() error = nil, want error for unsupported encoding")
+		}
+	})
 }
 
 func stringSecretCR(interval string, force bool, fields []v1alpha1.Field) *v1alpha1.StringSecret {

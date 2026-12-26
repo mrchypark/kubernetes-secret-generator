@@ -20,7 +20,8 @@ import (
 )
 
 const testSecretName = "testsec123"
-const apiVersion = "mittwald.systems/v1alpha1"
+
+var apiVersion = v1alpha1.SchemeGroupVersion.String()
 
 // newStringSecretTestCR creates a new StringSecret CR with given spec and name. If name is "", a uuid will be generated
 func newStringSecretTestCR(stringSpec v1alpha1.StringSecretSpec, name string) *v1alpha1.StringSecret {
@@ -107,6 +108,7 @@ func doReconcileStringSecretController(t *testing.T, stringSecret *v1alpha1.Stri
 
 // TestControllerGenerateSecretSingleField tests if a field can be created using spec.Fields
 func TestControllerGenerateSecretSingleField(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.StringSecretSpec{
 		Type: string(corev1.SecretTypeOpaque),
 		Data: map[string]string{},
@@ -132,6 +134,7 @@ func TestControllerGenerateSecretSingleField(t *testing.T) {
 }
 
 func TestControllerGenerateSecretMultipleFields(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.StringSecretSpec{
 		Type: string(corev1.SecretTypeOpaque),
 		Data: map[string]string{},
@@ -161,6 +164,7 @@ func TestControllerGenerateSecretMultipleFields(t *testing.T) {
 }
 
 func TestRegenerateSecretsSingleField(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.StringSecretSpec{
 		Type: string(corev1.SecretTypeOpaque),
 		Data: map[string]string{},
@@ -200,6 +204,7 @@ func TestRegenerateSecretsSingleField(t *testing.T) {
 }
 
 func TestRegenerateSecretsMultipleFields(t *testing.T) {
+	requireCluster(t)
 	testSpec := v1alpha1.StringSecretSpec{
 		Type: string(corev1.SecretTypeOpaque),
 		Data: map[string]string{},
@@ -250,6 +255,7 @@ func TestRegenerateSecretsMultipleFields(t *testing.T) {
 }
 
 func TestDoNotTouchOtherSecrets(t *testing.T) {
+	requireCluster(t)
 	secretName := "testsec-" + uuid.New().String()
 	secret := &corev1.Secret{
 		Type: corev1.SecretTypeOpaque,

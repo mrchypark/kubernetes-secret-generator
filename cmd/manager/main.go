@@ -16,6 +16,7 @@ import (
 
 	"github.com/mittwald/kubernetes-secret-generator/pkg/apis"
 	"github.com/mittwald/kubernetes-secret-generator/pkg/controller"
+	"github.com/mittwald/kubernetes-secret-generator/pkg/controller/secret"
 	"github.com/mittwald/kubernetes-secret-generator/version"
 
 	"github.com/spf13/pflag"
@@ -51,7 +52,6 @@ func main() {
 	pflag.Int("ssh-key-length", 2048, "Default length of SSH Keys")
 	pflag.String("ssh-key-algorithm", "rsa", "Default algorithm for SSH Keys")
 	pflag.String("secret-encoding", "base64", "Encoding for secrets")
-	pflag.Bool("use-metrics-service", false, "Deprecated; metrics are always exposed on the configured metrics bind address")
 	pflag.Bool("disable-crd-support", false, "Whether to disable CRD support and registering")
 
 	pflag.Parse()
@@ -70,11 +70,14 @@ func main() {
 
 	viper.AutomaticEnv()
 
-	if viper.GetInt("secret-length") == 0 {
-		panic(fmt.Errorf("parameter secret-length is set to 0"))
+	if viper.GetInt("secret-length") <= 0 {
+		panic(fmt.Errorf("parameter secret-length must be greater than 0"))
 	}
-	if viper.GetInt("ssh-key-length") == 0 {
-		panic(fmt.Errorf("parameter ssh-key-length is set to 0"))
+	if viper.GetInt("ssh-key-length") <= 0 {
+		panic(fmt.Errorf("parameter ssh-key-length must be greater than 0"))
+	}
+	if err := secret.ValidateEncoding(viper.GetString("secret-encoding")); err != nil {
+		panic(fmt.Errorf("invalid parameter secret-encoding: %w", err))
 	}
 
 	// Use a zap logr.Logger implementation. If none of the zap
@@ -148,10 +151,6 @@ func main() {
 	if err = controller.AddToManager(mgr, !viper.GetBool("disable-crd-support")); err != nil {
 		log.Error(err, "")
 		os.Exit(1)
-	}
-
-	if viper.GetBool("use-metrics-service") {
-		log.Info("metrics service autoconfiguration is no longer provided by operator-sdk runtime; use the deployment manifests to expose the metrics endpoint")
 	}
 
 	log.Info("Starting the Cmd.")

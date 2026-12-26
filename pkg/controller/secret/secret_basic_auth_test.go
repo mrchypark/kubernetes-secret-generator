@@ -2,13 +2,14 @@ package secret_test
 
 import (
 	"context"
-	"dario.cat/mergo"
+	"maps"
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
-	"testing"
 
 	"github.com/mittwald/kubernetes-secret-generator/pkg/controller/secret"
 )
@@ -18,11 +19,7 @@ func newBasicAuthTestSecret(extraAnnotations map[string]string) *corev1.Secret {
 		secret.AnnotationSecretType: string(secret.TypeBasicAuth),
 	}
 
-	if extraAnnotations != nil {
-		if err := mergo.Merge(&annotations, extraAnnotations, mergo.WithOverride); err != nil {
-			panic(err)
-		}
-	}
+	maps.Copy(annotations, extraAnnotations)
 
 	s := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
@@ -68,6 +65,7 @@ func verifyBasicAuthSecret(t *testing.T, in, out *corev1.Secret) {
 }
 
 func TestGenerateBasicAuthWithoutUsername(t *testing.T) {
+	requireCluster(t)
 	in := newBasicAuthTestSecret(map[string]string{})
 	require.NoError(t, mgr.GetClient().Create(context.TODO(), in))
 
@@ -83,6 +81,7 @@ func TestGenerateBasicAuthWithoutUsername(t *testing.T) {
 }
 
 func TestGenerateBasicAuthWithUsername(t *testing.T) {
+	requireCluster(t)
 	in := newBasicAuthTestSecret(map[string]string{
 		secret.AnnotationBasicAuthUsername: "test123",
 	})
@@ -100,6 +99,7 @@ func TestGenerateBasicAuthWithUsername(t *testing.T) {
 }
 
 func TestGenerateBasicAuthRegenerate(t *testing.T) {
+	requireCluster(t)
 	in := newBasicAuthTestSecret(map[string]string{
 		secret.AnnotationBasicAuthUsername: "test123",
 	})
@@ -140,6 +140,7 @@ func TestGenerateBasicAuthRegenerate(t *testing.T) {
 }
 
 func TestGenerateBasicAuthNoRegenerate(t *testing.T) {
+	requireCluster(t)
 	in := newBasicAuthTestSecret(map[string]string{
 		secret.AnnotationBasicAuthUsername: "test123",
 	})
