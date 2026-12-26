@@ -92,7 +92,7 @@ jobs:
             VERSION=${{ github.ref_name }}
             REVISION=${{ github.sha }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: type=gha,mode=min
           provenance: false
 
       - name: Scan exact digest and create SPDX SBOMs
