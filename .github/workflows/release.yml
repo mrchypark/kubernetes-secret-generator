@@ -30,21 +30,38 @@ jobs:
 
       - name: Install pinned verification tools
         run: |
-          curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.31.0/kind-linux-amd64
-          echo 'eb244cbafcc157dff60cf68693c14c9a75c4e6e6fedaf9cd71c58117cb93e3fa  kind' | sha256sum -c -
-          sudo install kind /usr/local/bin/kind
-          curl -fsSLo helm.tgz https://get.helm.sh/helm-v3.21.3-linux-amd64.tar.gz
-          echo '15e041a93a590dce8100f39385cd98c84a765c9e36aeeb9e2dc6ff9e4769e2e0  helm.tgz' | sha256sum -c -
-          tar -xzf helm.tgz
-          sudo install linux-amd64/helm /usr/local/bin/helm
+          (
+            curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.31.0/kind-linux-amd64
+            echo 'eb244cbafcc157dff60cf68693c14c9a75c4e6e6fedaf9cd71c58117cb93e3fa  kind' | sha256sum -c -
+            sudo install kind /usr/local/bin/kind
+          ) &
+          p1=$!
+          (
+            curl -fsSLo helm.tgz https://get.helm.sh/helm-v3.21.3-linux-amd64.tar.gz
+            echo '15e041a93a590dce8100f39385cd98c84a765c9e36aeeb9e2dc6ff9e4769e2e0  helm.tgz' | sha256sum -c -
+            tar -xzf helm.tgz linux-amd64/helm
+            sudo install linux-amd64/helm /usr/local/bin/helm
+          ) &
+          p2=$!
+          wait "$p1"
+          wait "$p2"
 
       - name: Verify tag before publishing
         run: |
-          kind create cluster --name ksg-release --image kindest/node:v1.35.0@sha256:452d707d4862f52530247495d180205e029056831160e22870e37e3f6c1ac31f --kubeconfig "$KUBECONFIG" --wait 90s
-          kubectl apply -f deploy/crds/
-          go test -count=1 ./...
+          (
+            kind create cluster --name ksg-release --image kindest/node:v1.35.0@sha256:452d707d4862f52530247495d180205e029056831160e22870e37e3f6c1ac31f --kubeconfig "$KUBECONFIG" --wait 90s
+            kubectl apply -f deploy/crds/
+          ) &
+          kind_pid=$!
+
           helm lint deploy/helm-chart/kubernetes-secret-generator
           helm template release deploy/helm-chart/kubernetes-secret-generator >/dev/null
+          KUBECONFIG="" go test -run='^$' ./... &
+          compile_pid=$!
+
+          wait "$kind_pid"
+          wait "$compile_pid"
+          go test -count=1 ./...
 
       - name: Delete verification cluster
         if: always()
@@ -56,9 +73,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -77,6 +91,8 @@ jobs:
           build-args: |
             VERSION=${{ github.ref_name }}
             REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           provenance: false
 
       - name: Scan exact digest and create SPDX SBOMs
@@ -85,13 +101,20 @@ jobs:
         run: |
           echo "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'
           echo "$DIGEST" >image-digest.txt
+          pids=()
           for arch in amd64 arm64; do
-            docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
-              anchore/grype:v0.104.1@sha256:e7d3cb36d2ebfb522141d83a5d0df9cda301f7e9f8747ee4af41f12c478fa77c \
-              "$IMAGE_NAME@$DIGEST" --platform "linux/$arch" --fail-on high
-            docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
-              anchore/syft:v1.33.0@sha256:f94e5d9fce1f2278491a8e3a63bd5f6ddb81fdfdbb8bf7a1637565c1d5344357 \
-              "$IMAGE_NAME@$DIGEST" --platform "linux/$arch" -o spdx-json >"sbom-$arch.spdx.json"
+            (
+              docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
+                anchore/grype:v0.104.1@sha256:e7d3cb36d2ebfb522141d83a5d0df9cda301f7e9f8747ee4af41f12c478fa77c \
+                "$IMAGE_NAME@$DIGEST" --platform "linux/$arch" --fail-on high
+              docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
+                anchore/syft:v1.33.0@sha256:f94e5d9fce1f2278491a8e3a63bd5f6ddb81fdfdbb8bf7a1637565c1d5344357 \
+                "$IMAGE_NAME@$DIGEST" --platform "linux/$arch" -o spdx-json >"sbom-$arch.spdx.json"
+            ) &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do
+            wait "$pid"
           done
 
       - name: Install cosign
